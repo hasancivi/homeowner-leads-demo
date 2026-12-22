@@ -103,6 +103,10 @@ form,.pair{display:grid;gap:14px}
 .end ol{padding-left:22px;margin:14px 0}
 .end li{margin-bottom:8px}
 
+.demo{border-top:2px solid var(--ink);margin-top:18px;padding-top:14px;font-size:16.5px}
+.demo h3{font-size:20px}
+.demo ul{padding-left:20px;margin:8px 0}
+.demo iframe{width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:#fff;margin-top:6px}
 section.s{padding:56px 0}
 .s h2{font-size:clamp(30px,7vw,46px);max-width:18ch}
 .steps{display:grid;gap:26px;margin:28px 0 0;padding:0;list-style:none;counter-reset:s}
@@ -243,7 +247,7 @@ footer ul{padding-left:20px;margin:8px 0 16px}
 
 <script>
 /* ---------- settings ---------- */
-const ENDPOINT = "";              // Google Apps Script web app URL
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbxMYy2BulhPaUiVwgRPET4Cwb2MEAhcH-buK0I3syUE1jiTG_Finp8cPKzAYb1wC-dqaw/exec";              // Google Apps Script web app URL
 const CONSENT_VERSION = "2026-12-22";
 const M = { price:.1414, yield:1451, offset:.92, wLow:2.12, wHigh:3.25, panelKw:.4, lbPerMwh:782.262, tPerMile:3.93e-4 };
 const MIN_BILL = 150, PRIORITY_BILL = 200;
@@ -387,11 +391,19 @@ function view(){
   if(step==="renter"||step==="hometype"){ const rent=step==="renter";
     card.innerHTML=`<div class="stephead"><button class="back" type="button" data-back>Back</button></div><div class="end"><h2>${rent?"Rooftop solar needs the owner's go ahead":"We only cover detached houses for now"}</h2><p style="margin:12px 0">${rent?"Our installers work with homeowners, so we won't ask for your details.":"Shared roofs and mobile homes need a different kind of installer, so we won't ask for your details."}</p><p>You can still use solar power. Ask your electric utility if it has a community solar program. You subscribe to a share of a solar farm and nothing goes on your roof.</p></div>`;
     return back(); }
+  if(step==="done"&&a.reply&&a.reply.status==="Duplicate"){ card.innerHTML=`<div class="end"><h2>We already have your request</h2><p style="margin-top:10px">You asked for a quote for this home before, so we didn't send it again. ${installerFor(a.zip).name} has your details.</p>${behind()}</div>`; return; }
   if(step==="done"){ const ins=installerFor(a.zip);
-    card.innerHTML=`<div class="end"><h2>Your request is with ${ins.name}</h2><ol><li>We've emailed you a copy of your estimate.</li><li>${ins.name} looks at your roof and ${a.call?"calls or emails":"emails"} you within one business day.</li><li>Keep your latest electric bill handy. It makes the quote exact.</li></ol><p>Your reference is <strong>${a.id}</strong>.</p>${ENDPOINT?"":`<p class="honest" style="margin:14px 0 0">Preview only. The automation isn't connected yet, so nothing was sent.</p>`}</div>`; return; }
-  if(step==="mailed"){ card.innerHTML=`<div class="end"><h2>Thanks, you're on the list</h2><p style="margin-top:10px">Your details stay with us. No installer has seen them.</p>${ENDPOINT?"":`<p class="honest" style="margin:14px 0 0">Preview only. The automation isn't connected yet, so nothing was sent.</p>`}</div>`; return; }
+    card.innerHTML=`<div class="end"><h2>Your request is with ${ins.name}</h2><ol><li>We've emailed you a copy of your estimate.</li><li>${ins.name} looks at your roof and ${a.call?"calls or emails":"emails"} you within one business day.</li><li>Keep your latest electric bill handy. It makes the quote exact.</li></ol><p>Your reference is <strong>${a.id}</strong>.</p>${behind()}</div>`; return; }
+  if(step==="mailed"){ card.innerHTML=`<div class="end"><h2>Thanks, you're on the list</h2><p style="margin-top:10px">Your details stay with us. No installer has seen them.</p>${behind()}</div>`; return; }
 }
 function fld(n,l,ac,type="text",hint=""){ return `<div class="field"><label for="i-${n}">${l}${hint?`<span class="hint" id="h-${n}"><br>${hint}</span>`:""}</label><input id="i-${n}" name="${n}" type="${type}" autocomplete="${ac}" aria-describedby="e-${n}"><p class="err" id="e-${n}" role="alert"></p></div>`; }
+/* Demo only: shows reviewers what the automation did after the form */
+function behind(){
+  const j=a.reply, esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+  if(ENDPOINT&&!(j&&j.steps)) return "";
+  if(!ENDPOINT) return `<p class="honest" style="margin:14px 0 0">Preview only. The automation isn't connected yet, so nothing was sent.</p>`;
+  return `<div class="demo"><h3>Demo view: what just happened</h3><ul>${j.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>${j.emails.map(m=>`<details><summary>See the email to the ${esc(m.to.toLowerCase())}</summary><p><strong>${esc(m.subject)}</strong></p><iframe title="Email to the ${esc(m.to.toLowerCase())}" sandbox="" srcdoc="${esc(m.html)}"></iframe></details>`).join("")}<p>All demo emails go to one test inbox, so nobody gets an email they didn't expect.</p></div>`;
+}
 function back(){ const b=card.querySelector("[data-back]"); if(!b)return;
   b.onclick=()=>{ const i=ORDER.indexOf(step);
     go(i>0?ORDER[i-1]:i===0||step==="waitlist"?"start":step==="renter"?"own":step==="hometype"?"type":step==="result"?"goal":"result") }; }
@@ -401,13 +413,14 @@ function record(status,x){
   a.id="SV-"+Date.now().toString(36).toUpperCase().slice(-6); a.call=!!x.consent_call;
   return Object.assign({ id:a.id, created:new Date().toISOString(), status, tier:status!=="Qualified"?"":a.bill>=PRIORITY_BILL?"Priority":"Standard",
     zip:a.zip, bill:a.bill, own:a.own?label("own"):"", home:a.type?label("type"):"", shade:a.shade?label("shade"):"", timing:a.when?label("when"):"", goal:a.goal?label("goal"):"",
+    codes:{own:a.own||"",type:a.type||"",shade:a.shade||"",when:a.when||"",goal:a.goal||""},
     est_save_month:Math.round(e.save), est_kw:+e.kw.toFixed(1), est_panels:e.panels, est_price_low:r100(e.low), est_price_high:r100(e.high), est_co2_tons:+e.tons.toFixed(1),
     consent_version:CONSENT_VERSION, page:location.origin+location.pathname, utm_source:u.get("utm_source")||"", utm_medium:u.get("utm_medium")||"", utm_campaign:u.get("utm_campaign")||"" },x);
 }
 async function send(rec,next){
   const b=card.querySelector("#send"), t=b.textContent; b.disabled=true; b.textContent="Sending";
   try{
-    if(ENDPOINT){ const r=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(rec)}); const j=await r.json(); if(!j.ok) throw new Error(j.error||"rejected"); }
+    if(ENDPOINT){ const r=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(rec)}); const j=await r.json(); if(!j.ok) throw new Error(j.error||"rejected"); a.reply=j; a.id=j.id||a.id; }
     window.lastRecord=rec; go(next);
   }catch(err){ b.disabled=false; b.textContent=t; card.querySelector("#e-send").textContent="Your request didn't go through. Check your connection and try again."; }
 }
