@@ -70,6 +70,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .flow footer ul,.flow footer p:first-child{display:none}
 .flow footer{padding:18px 0 22px;font-size:14px}
 .ctabar .note{margin:8px 0 0;text-align:center;font-size:15px}
+.lnk{font:inherit;color:inherit;background:none;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+dialog{border:2px solid var(--ink);border-radius:16px;padding:22px;max-width:560px;width:calc(100% - 32px);color:var(--ink);max-height:86vh;overflow:auto}
+dialog::backdrop{background:rgba(6,43,76,.6)}
+dialog h2{margin-bottom:12px}dialog p{margin-bottom:12px;font-size:17px}
 .tick{width:44px;height:44px;display:block;margin-bottom:10px}
 .note{font-size:16px;color:var(--ink2);margin-top:10px}
 
@@ -217,7 +221,7 @@ footer ul{padding-left:20px;margin:8px 0 16px}
   <h2>One installer gets your details. Not ten.</h2>
   <ol class="steps">
     <li><h3>You see the numbers first</h3><p>Five quick questions give you an estimate for savings, price and clean air. We don't ask for your name to show it.</p></li>
-    <li><h3>We match you with one local installer</h3><p>You see the company's name before you agree to share anything. We never sell your details to a second one.</p></li>
+    <li><h3>We match you with one local installer</h3><p>You see the company's name before you agree to share anything. We never share your details with anyone else unless you say yes first.</p></li>
     <li><h3>You decide what happens next</h3><p>The installer checks your roof and prepares a quote. You can say no at any point and it costs you nothing.</p></li>
   </ol>
 </div></section>
@@ -237,7 +241,7 @@ footer ul{padding-left:20px;margin:8px 0 16px}
   <h2>Straight answers</h2>
   <details><summary>Will my electric bill go to zero?</summary><p>Usually not. Your utility still charges a fixed monthly fee. Our estimate assumes solar covers 92% of your yearly use, which is the Florida average on EnergySage.</p></details>
   <details><summary>What happens to power I don't use?</summary><p>Florida's investor owned utilities credit extra solar power on your next bill at the retail rate. City utilities and co-ops set their own terms, so ask your installer about yours.</p></details>
-  <details><summary>What do you do with my details?</summary><p>They go to the one installer you agree to. Without your agreement they stay with us. You can ask us to delete them at any time. This is a demo, so please enter made up details.</p></details>
+  <details><summary>What do you do with my details?</summary><p>They go to the one installer you agree to. Without your agreement they stay with us. Every email from us has a link to stop or to delete your details. This is a demo, so please enter made up details.</p></details>
 </div></div></section>
 
 <section class="s cta"><div class="wrap">
@@ -245,6 +249,13 @@ footer ul{padding-left:20px;margin:8px 0 16px}
   <a class="btn" href="#top" id="again">See my estimate</a>
 </div></section>
 </main>
+<dialog id="privacy" aria-labelledby="ph"><h2 id="ph">Privacy</h2>
+  <p><b>What we collect.</b> Your answers, your ZIP code and the contact details you type. We also count anonymous steps on this page, such as how many people see an estimate. We don't use cookies.</p>
+  <p><b>Who gets it.</b> Only the installer named on the form and only after you tick the box. Your phone number is passed on only if you allow calls and texts.</p>
+  <p><b>How we use it.</b> To prepare your quote, send the emails about it and see which ads work.</p>
+  <p><b>How to stop.</b> Use the link in any email from us. You can stop the emails or have your details deleted.</p>
+  <p><b>This demo.</b> Everything is saved in one private spreadsheet and all emails go to one test inbox. A live service would need a full privacy policy checked by a lawyer.</p>
+  <button class="btn" type="button" id="pclose">Close</button></dialog>
 
 <footer><div class="wrap">
   <p><strong>Where the numbers come from</strong></p>
@@ -254,7 +265,7 @@ footer ul{padding-left:20px;margin:8px 0 16px}
     <li>System price, $2.12 to $3.25 per watt: EnergySage Florida quotes and the Berkeley Lab national median for 2025</li>
     <li>Emissions, 782 lb of CO₂ per MWh on Florida's grid: EPA eGRID 2023. Driving: EPA equivalencies</li>
   </ul>
-  <p>This page is a concept built by a job candidate for a solarVis case study. It isn't a live service or an official solarVis page. The installers are made up. Estimates are for illustration and are not financial advice.</p>
+  <p>This page is a concept built by a job candidate for a solarVis case study. It isn't a live service or an official solarVis page. The installers are made up. Estimates are for illustration and are not financial advice. <button type="button" class="lnk" data-privacy>Privacy</button></p>
 </div></footer>
 
 <script>
@@ -299,6 +310,11 @@ function paint(){
   document.querySelectorAll("[data-tons]").forEach(n=>n.textContent=e.tons.toFixed(1));
   document.querySelectorAll("[data-miles]").forEach(n=>n.textContent=r100(e.miles).toLocaleString("en-US"));
 }
+/* ---------- anonymous step counter ---------- */
+let visit=Math.random().toString(36).slice(2,12), seen={};
+function hit(event){ if(!ENDPOINT||seen[event]) return; seen[event]=1; const u=new URLSearchParams(location.search);
+  fetch(ENDPOINT,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({event,visit,utm_source:u.get("utm_source")||"",utm_campaign:u.get("utm_campaign")||""})}).catch(()=>{}); }
+const STEP_EVENT={own:"started",result:"estimate",contact:"contact",renter:"renter",hometype:"other home"};
 /* ---------- questions ---------- */
 const Q = {
   own:{ n:1, t:"Do you own your home?", o:[["yes","Yes, I own it"],["no","No, I rent"]] },
@@ -322,9 +338,9 @@ const REASON={
 };
 /* ---------- views ---------- */
 function go(s,focus=true,push=true){
-  if(s==="start"&&sent){ Object.keys(a).forEach(k=>delete a[k]); a.bill=200; a.zip=""; sent=false; paint(); }
+  if(s==="start"&&sent){ Object.keys(a).forEach(k=>delete a[k]); a.bill=200; a.zip=""; sent=false; visit=Math.random().toString(36).slice(2,12); seen={}; paint(); }
   if(push) history.pushState({step:s},"");
-  step=s; hero.classList.toggle("run",s!=="start"); document.documentElement.classList.toggle("flow",s!=="start"); view();
+  step=s; if(STEP_EVENT[s]) hit(STEP_EVENT[s]); hero.classList.toggle("run",s!=="start"); document.documentElement.classList.toggle("flow",s!=="start"); view();
   if(focus){ window.scrollTo({top:0,behavior:"instant"}); const h=card.querySelector("legend,h2"); if(h){h.tabIndex=-1;h.focus({preventScroll:true});h.style.outline="none";} } }
 function head(n){ return `<div class="bar"><i style="width:${n/7*100}%"></i></div><div class="stephead"><button class="back" type="button" data-back>Back</button><span>${n<6?`Question ${n} of 5`:n===6?"Your estimate":"Last step"}</span></div>`; }
 function view(){
@@ -378,6 +394,7 @@ function view(){
       <div class="hp" aria-hidden="true"><label>Leave empty<input name="company" tabindex="-1" autocomplete="off"></label></div>
       <div><label class="chk"><input type="checkbox" name="share" aria-describedby="e-share"><span><b>Share my details with ${ins.name}</b><span id="t-share">I agree that solarVis shares my contact details, my answers and my estimate with ${ins.name} so it can prepare a solar quote.</span></span></label><p class="err" id="e-share" role="alert"></p></div>
       <div><label class="chk"><input type="checkbox" name="call"><span><b>Calls and texts are OK (optional)</b><i style="font-style:normal;display:block;margin-bottom:4px">Leave this empty and the installer will only email you.</i><span id="t-call">I agree that ${ins.name} may call and text me about solar at the number above, including with an automatic dialing system or a recorded voice. I don't have to agree in order to buy anything. Message and data rates may apply. Reply STOP to opt out.</span></span></label></div>
+      <p class="note" style="margin:0">See <button type="button" class="lnk" data-privacy>how we use your details</button>.</p>
       <div class="ctabar"><button class="btn" id="send">Send my request</button><p class="err" id="e-send" role="alert"></p></div></form>`;
     card.querySelector("#fc").onsubmit=ev=>{ev.preventDefault();const f=ev.target;let bad=null;
       const chk=(n,ok,msg)=>{const i=f.elements[n];const er=card.querySelector("#e-"+n);er.textContent=ok?"":msg;i.setAttribute("aria-invalid",!ok);if(!ok&&!bad)bad=i};
@@ -393,7 +410,7 @@ function view(){
         consent_share:true,consent_call:call,consent_text:card.querySelector("#t-share").textContent+(call?" | "+card.querySelector("#t-call").textContent:"")}),"done")};
     return back();
   }
-  const mail=(status,h,p,btn,reason)=>{ card.innerHTML=(status==="Nurture"?head(7):`<div class="stephead"><button class="back" type="button" data-back>Back</button></div>`)+`<div class="end"><h2>${h}</h2><p style="margin:10px 0 16px">${p}</p><form id="fm" novalidate>${fld("email","Email","email","email")}<div class="hp" aria-hidden="true"><label>Leave empty<input name="company" tabindex="-1" autocomplete="off"></label></div><button class="btn" id="send">${btn}</button><p class="err" id="e-send" role="alert"></p><p class="note" style="margin:0">We only use your email for this. No installer will see it.</p></form></div>`;
+  const mail=(status,h,p,btn,reason)=>{ card.innerHTML=(status==="Nurture"?head(7):`<div class="stephead"><button class="back" type="button" data-back>Back</button></div>`)+`<div class="end"><h2>${h}</h2><p style="margin:10px 0 16px">${p}</p><form id="fm" novalidate>${fld("email","Email","email","email")}<div class="hp" aria-hidden="true"><label>Leave empty<input name="company" tabindex="-1" autocomplete="off"></label></div><button class="btn" id="send">${btn}</button><p class="err" id="e-send" role="alert"></p><p class="note" style="margin:0">We only use your email for this. No installer will see it. See <button type="button" class="lnk" data-privacy>how we use it</button>.</p></form></div>`;
     card.querySelector("#fm").onsubmit=ev=>{ev.preventDefault();const f=ev.target,i=f.elements.email,v=i.value.trim(),ok=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
       card.querySelector("#e-email").textContent=ok?"":"Enter an email address like name@example.com.";i.setAttribute("aria-invalid",!ok);if(!ok)return i.focus();
       send(record(status,{email:v,company:f.elements.company.value,reason,consent_share:false,consent_call:false}),"mailed")};
@@ -404,6 +421,7 @@ function view(){
     card.innerHTML=`<div class="stephead"><button class="back" type="button" data-back>Back</button></div><div class="end"><h2>${rent?"Rooftop solar needs the owner's go ahead":"We only cover detached houses for now"}</h2><p style="margin:12px 0">${rent?"Our installers work with homeowners, so we won't ask for your details.":"Shared roofs and mobile homes need a different kind of installer, so we won't ask for your details."}</p><p>You can still use solar power. Ask your electric utility if it has a community solar program. You subscribe to a share of a solar farm and nothing goes on your roof.</p></div>`;
     return back(); }
   if(step==="done"&&a.reply&&a.reply.status==="Duplicate"){ card.innerHTML=`<div class="end"><h2>We already have your request</h2><p style="margin-top:10px">You asked for a quote for this home before, so we didn't send it a second time. ${a.reply.installer||installerFor(a.zip).name} already has it. We've emailed you a reminder. You don't need to do anything.</p>${behind()}</div>`; return; }
+  if(step==="done"&&a.reply&&["Waitlist","On hold","Nurture"].includes(a.reply.status)){ card.innerHTML=`<div class="end"><h2>No installer is free near you right now</h2><p style="margin-top:10px">We saved your request but didn't share your details with anyone. We'll email you when an installer opens near ${a.zip} and ask you again first.</p>${behind()}</div>`; return; }
   if(step==="done"){ const ins=installerFor(a.zip);
     card.innerHTML=`<div class="end"><svg class="tick" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#17603F"/><path d="m12 23 7 7 14-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Your request is with ${ins.name}</h2><ol><li>We've emailed you a copy of your estimate.</li><li>${ins.name} looks at your roof and ${a.call?"calls or emails":"emails"} you within one business day.</li><li>Keep your latest electric bill handy. It makes the quote exact.</li></ol><p>Your reference is <strong>${a.id}</strong>.</p>${behind()}</div>`; return; }
   if(step==="mailed"){ card.innerHTML=`<div class="end">${installerFor(a.zip)?`<h2>Your estimate is on its way</h2><p style="margin-top:10px">Come back when you're ready and we'll match you with a local installer. Until then no installer sees your details.</p>`:`<h2>Thanks, you're on the list</h2><p style="margin-top:10px">We only work in Florida for now. We'll email you once when we open near ${a.zip}. No installer has seen your details.</p>`}${behind()}</div>`; return; }
@@ -442,7 +460,10 @@ async function send(rec,next){
   finally{ clearTimeout(slow); clearTimeout(limit); }
 }
 document.getElementById("again").onclick=()=>{ if(step!=="start") go("start") };
-view(); paint();
+const priv=document.getElementById("privacy");
+document.addEventListener("click",e=>{ if(e.target.closest("[data-privacy]")) priv.showModal(); });
+document.getElementById("pclose").onclick=()=>priv.close();
+view(); paint(); hit("opened");
 </script>
 </body>
 </html>
